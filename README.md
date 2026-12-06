@@ -6,6 +6,8 @@
 [![CI](https://github.com/RanaEhtashamAli/medical-data-validator/actions/workflows/ci.yml/badge.svg)](https://github.com/RanaEhtashamAli/medical-data-validator/actions/workflows/ci.yml)
 [![codecov](https://codecov.io/gh/RanaEhtashamAli/medical-data-validator/branch/master/graph/badge.svg)](https://codecov.io/gh/RanaEhtashamAli/medical-data-validator)
 
+**Live app: [medvalidator.dev](https://medvalidator.dev/home)**
+
 A Python library and REST API for validating healthcare datasets — PHI/PII detection, HIPAA/GDPR/FDA compliance scoring, data quality checks, and interactive dashboards.
 
 > **Scope notice:** This tool assists research and data engineering teams in assessing data quality and identifying compliance risks. It is **not a substitute for a certified HIPAA/GDPR audit**, legal counsel, or a Business Associate Agreement. Regulatory compliance requires organisational controls, staff training, and third-party assessment that go beyond software.

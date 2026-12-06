@@ -165,7 +165,10 @@ real-data = [
 
 [project.urls]
 Homepage = "https://github.com/RanaEhtashamAli/medical-data-validator"
-Documentation = "https://medical-data-validator.readthedocs.io/"
+# readthedocs was never set up for this project and the URL 404s; the README
+# is the documentation that actually exists.
+Documentation = "https://github.com/RanaEhtashamAli/medical-data-validator#readme"
+"Live App" = "https://medvalidator.dev/home"
 Repository = "https://github.com/RanaEhtashamAli/medical-data-validator"
 "Bug Tracker" = "https://github.com/RanaEhtashamAli/medical-data-validator/issues"
 "PyPI" = "https://pypi.org/project/medical-data-validator/"
