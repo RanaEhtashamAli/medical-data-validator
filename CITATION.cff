@@ -1,0 +1,39 @@
+cff-version: 1.2.0
+title: "Medical Data Validator: Healthcare Dataset Validation with PHI Detection and Compliance Scoring"
+message: "If you use this software, please cite it as below."
+type: software
+authors:
+  - family-names: "Rana"
+    given-names: "Ehtasham Ali"
+    email: "ranaehtashamali1@gmail.com"
+    orcid: "https://orcid.org/0009-0001-0313-5109"
+repository-code: "https://github.com/RanaEhtashamAli/medical-data-validator"
+repository-artifact: "https://pypi.org/project/medical-data-validator/"
+url: "https://medvalidator.dev"
+abstract: >-
+  A Python library and REST API for validating healthcare datasets. Detects
+  all 18 HIPAA Safe Harbor PHI identifiers, validates ICD-10, LOINC and CPT
+  medical codes, and scores datasets against HIPAA, GDPR and FDA 21 CFR
+  Part 11 criteria on a heuristic basis. Includes data quality checks,
+  an extensible rule system, FHIR R4 and SNOMED CT plugins, an append-only
+  SQLite audit trail with JWT authentication and multi-tenancy, asynchronous
+  job processing, and a multi-page web dashboard. This tool assists in
+  assessing data quality and identifying compliance risk; it is not a
+  substitute for a certified audit, legal counsel, or a Business Associate
+  Agreement.
+keywords:
+  - "healthcare data"
+  - "HIPAA"
+  - "PHI detection"
+  - "data validation"
+  - "GDPR"
+  - "FDA 21 CFR Part 11"
+  - "medical coding"
+  - "data quality"
+license: "MIT"
+version: "2.1.1"
+date-released: 2026-12-11
+identifiers:
+  - type: doi
+    value: "10.5281/zenodo.15815619"
+    description: "Concept DOI — always resolves to the latest version"
