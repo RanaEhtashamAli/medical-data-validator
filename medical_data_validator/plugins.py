@@ -29,23 +29,31 @@ import pandas as pd
 
 from .compliance import ComplianceStandard, ComplianceViolation
 
-
 # ── FHIR R4 plugin ────────────────────────────────────────────────────────────
 
 # FHIR R4 resource types that may appear in medical datasets
 _FHIR_RESOURCE_TYPES = {
-    'Patient', 'Observation', 'Condition', 'MedicationRequest',
-    'Encounter', 'Procedure', 'DiagnosticReport', 'AllergyIntolerance',
-    'Immunization', 'CarePlan', 'Practitioner', 'Organization',
+    "Patient",
+    "Observation",
+    "Condition",
+    "MedicationRequest",
+    "Encounter",
+    "Procedure",
+    "DiagnosticReport",
+    "AllergyIntolerance",
+    "Immunization",
+    "CarePlan",
+    "Practitioner",
+    "Organization",
 }
 
 # FHIR date/time pattern: YYYY, YYYY-MM, YYYY-MM-DD, or full datetime
 _FHIR_DATE_RE = re.compile(
-    r'^\d{4}(-\d{2}(-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})?)?)?)?$'
+    r"^\d{4}(-\d{2}(-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})?)?)?)?$"
 )
 
 # FHIR resource identifier pattern (urn:uuid: or a relative URL like Patient/123)
-_FHIR_ID_RE = re.compile(r'^[A-Za-z0-9\-\.]{1,64}$')
+_FHIR_ID_RE = re.compile(r"^[A-Za-z0-9\-\.]{1,64}$")
 
 
 class FHIRCompliancePlugin(ComplianceStandard):
@@ -61,77 +69,87 @@ class FHIRCompliancePlugin(ComplianceStandard):
 
     @property
     def name(self) -> str:
-        return 'fhir_r4'
+        return "fhir_r4"
 
     def validate(self, df: pd.DataFrame) -> List[ComplianceViolation]:
         violations: List[ComplianceViolation] = []
 
         # Check resourceType column
         for col in df.columns:
-            if col.lower() in ('resourcetype', 'resource_type'):
+            if col.lower() in ("resourcetype", "resource_type"):
                 invalid = df[col].dropna().astype(str)
                 invalid = invalid[~invalid.isin(_FHIR_RESOURCE_TYPES)]
                 if not invalid.empty:
-                    sample = ', '.join(invalid.unique()[:3].tolist())
-                    violations.append(ComplianceViolation(
-                        standard='FHIR R4',
-                        rule_id='FHIR_INVALID_RESOURCE_TYPE',
-                        severity='high',
-                        field=col,
-                        message=(
-                            f"Column '{col}' contains unrecognised FHIR R4 resource "
-                            f"types: {sample}"
-                        ),
-                        recommendation=(
-                            "Use a valid FHIR R4 resource type such as Patient, "
-                            "Observation, Condition, etc."
-                        ),
-                    ))
+                    sample = ", ".join(invalid.unique()[:3].tolist())
+                    violations.append(
+                        ComplianceViolation(
+                            standard="FHIR R4",
+                            rule_id="FHIR_INVALID_RESOURCE_TYPE",
+                            severity="high",
+                            field=col,
+                            message=(
+                                f"Column '{col}' contains unrecognised FHIR R4 resource "
+                                f"types: {sample}"
+                            ),
+                            recommendation=(
+                                "Use a valid FHIR R4 resource type such as Patient, "
+                                "Observation, Condition, etc."
+                            ),
+                        )
+                    )
 
         # Check id columns
         for col in df.columns:
-            if col.lower() == 'id':
+            if col.lower() == "id":
                 invalid_ids = df[col].dropna().astype(str)
-                invalid_ids = invalid_ids[~invalid_ids.str.match(r'^[A-Za-z0-9\-\.]{1,64}$')]
+                invalid_ids = invalid_ids[
+                    ~invalid_ids.str.match(r"^[A-Za-z0-9\-\.]{1,64}$")
+                ]
                 if not invalid_ids.empty:
-                    violations.append(ComplianceViolation(
-                        standard='FHIR R4',
-                        rule_id='FHIR_INVALID_ID',
-                        severity='medium',
-                        field=col,
-                        message=(
-                            f"Column '{col}' contains {len(invalid_ids)} values that "
-                            f"do not conform to the FHIR logical-id format "
-                            f"([A-Za-z0-9-.] up to 64 chars)"
-                        ),
-                        recommendation="FHIR logical IDs must match [A-Za-z0-9-.]{1,64}.",
-                    ))
+                    violations.append(
+                        ComplianceViolation(
+                            standard="FHIR R4",
+                            rule_id="FHIR_INVALID_ID",
+                            severity="medium",
+                            field=col,
+                            message=(
+                                f"Column '{col}' contains {len(invalid_ids)} values that "
+                                f"do not conform to the FHIR logical-id format "
+                                f"([A-Za-z0-9-.] up to 64 chars)"
+                            ),
+                            recommendation="FHIR logical IDs must match [A-Za-z0-9-.]{1,64}.",
+                        )
+                    )
 
         # Check FHIR date columns
-        date_col_keywords = {'date', 'datetime', 'time', 'period', 'onset', 'recorded'}
+        date_col_keywords = {"date", "datetime", "time", "period", "onset", "recorded"}
         for col in df.columns:
             if any(kw in col.lower() for kw in date_col_keywords):
                 str_col = df[col].dropna().astype(str)
                 if str_col.empty:
                     continue
-                non_conforming = str_col[~str_col.str.match(
-                    r'^\d{4}(-\d{2}(-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})?)?)?)?$'
-                )]
+                non_conforming = str_col[
+                    ~str_col.str.match(
+                        r"^\d{4}(-\d{2}(-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})?)?)?)?$"
+                    )
+                ]
                 if len(non_conforming) > 0:
-                    violations.append(ComplianceViolation(
-                        standard='FHIR R4',
-                        rule_id='FHIR_INVALID_DATE_FORMAT',
-                        severity='low',
-                        field=col,
-                        message=(
-                            f"Column '{col}' contains {len(non_conforming)} values "
-                            f"that do not match the FHIR date/dateTime format."
-                        ),
-                        recommendation=(
-                            "Use ISO 8601 dates: YYYY, YYYY-MM, YYYY-MM-DD, "
-                            "or YYYY-MM-DDThh:mm:ss+zz:zz"
-                        ),
-                    ))
+                    violations.append(
+                        ComplianceViolation(
+                            standard="FHIR R4",
+                            rule_id="FHIR_INVALID_DATE_FORMAT",
+                            severity="low",
+                            field=col,
+                            message=(
+                                f"Column '{col}' contains {len(non_conforming)} values "
+                                f"that do not match the FHIR date/dateTime format."
+                            ),
+                            recommendation=(
+                                "Use ISO 8601 dates: YYYY, YYYY-MM, YYYY-MM-DD, "
+                                "or YYYY-MM-DDThh:mm:ss+zz:zz"
+                            ),
+                        )
+                    )
 
         return violations
 
@@ -139,12 +157,18 @@ class FHIRCompliancePlugin(ComplianceStandard):
 # ── SNOMED CT plugin ──────────────────────────────────────────────────────────
 
 # SNOMED CT concept IDs are 6–18 digit integers
-_SNOMED_ID_RE = re.compile(r'^\d{6,18}$')
+_SNOMED_ID_RE = re.compile(r"^\d{6,18}$")
 
 # Common SNOMED column name patterns
 _SNOMED_COL_KEYWORDS = {
-    'snomed', 'snomedct', 'snomed_ct', 'concept', 'conceptid',
-    'concept_id', 'clinicalfinding', 'disorder',
+    "snomed",
+    "snomedct",
+    "snomed_ct",
+    "concept",
+    "conceptid",
+    "concept_id",
+    "clinicalfinding",
+    "disorder",
 }
 
 
@@ -160,13 +184,13 @@ class SNOMEDCompliancePlugin(ComplianceStandard):
 
     @property
     def name(self) -> str:
-        return 'snomed_ct'
+        return "snomed_ct"
 
     def validate(self, df: pd.DataFrame) -> List[ComplianceViolation]:
         violations: List[ComplianceViolation] = []
 
         for col in df.columns:
-            col_lower = col.lower().replace('-', '_').replace(' ', '_')
+            col_lower = col.lower().replace("-", "_").replace(" ", "_")
             if not any(kw in col_lower for kw in _SNOMED_COL_KEYWORDS):
                 continue
 
@@ -174,35 +198,37 @@ class SNOMEDCompliancePlugin(ComplianceStandard):
             if str_col.empty:
                 continue
 
-            invalid = str_col[~str_col.str.match(r'^\d{6,18}$')]
+            invalid = str_col[~str_col.str.match(r"^\d{6,18}$")]
             if not invalid.empty:
-                sample = ', '.join(repr(v) for v in invalid.unique()[:3].tolist())
-                violations.append(ComplianceViolation(
-                    standard='SNOMED CT',
-                    rule_id='SNOMED_INVALID_CONCEPT_ID',
-                    severity='medium',
-                    field=col,
-                    message=(
-                        f"Column '{col}' contains {len(invalid)} values that are not "
-                        f"valid SNOMED CT concept IDs (6-18 digit integers). "
-                        f"Examples: {sample}"
-                    ),
-                    recommendation=(
-                        "SNOMED CT concept IDs must be 6-18 digit integers "
-                        "(e.g., 73211009 for Diabetes mellitus). "
-                        "Store display text in a separate '_display' column."
-                    ),
-                ))
+                sample = ", ".join(repr(v) for v in invalid.unique()[:3].tolist())
+                violations.append(
+                    ComplianceViolation(
+                        standard="SNOMED CT",
+                        rule_id="SNOMED_INVALID_CONCEPT_ID",
+                        severity="medium",
+                        field=col,
+                        message=(
+                            f"Column '{col}' contains {len(invalid)} values that are not "
+                            f"valid SNOMED CT concept IDs (6-18 digit integers). "
+                            f"Examples: {sample}"
+                        ),
+                        recommendation=(
+                            "SNOMED CT concept IDs must be 6-18 digit integers "
+                            "(e.g., 73211009 for Diabetes mellitus). "
+                            "Store display text in a separate '_display' column."
+                        ),
+                    )
+                )
 
         return violations
 
 
 # ── Plugin discovery SDK ──────────────────────────────────────────────────────
 
-_ENTRY_POINT_GROUP = 'medical_data_validator.compliance_plugins'
+_ENTRY_POINT_GROUP = "medical_data_validator.compliance_plugins"
 
 # Names of built-in plugins that ship with this package
-_BUILTIN_PLUGIN_NAMES = {'fhir_r4', 'snomed_ct'}
+_BUILTIN_PLUGIN_NAMES = {"fhir_r4", "snomed_ct"}
 
 
 def discover_plugins(include_builtin: bool = True) -> List[ComplianceStandard]:

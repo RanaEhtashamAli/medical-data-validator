@@ -17,14 +17,14 @@ from typing import Optional
 import pandas as pd
 
 from . import (
+    DataQualityChecker,
+    DateValidator,
     MedicalDataValidator,
+    PHIDetector,
+    RangeValidator,
+    SchemaValidator,
     get_profile,
     list_available_profiles,
-    SchemaValidator,
-    RangeValidator,
-    DateValidator,
-    PHIDetector,
-    DataQualityChecker,
 )
 from .validators import MedicalCodeValidator
 
@@ -33,13 +33,13 @@ def load_data(file_path: str) -> pd.DataFrame:
     """Load data from various file formats."""
     path = Path(file_path)
 
-    if path.suffix.lower() == '.csv':
+    if path.suffix.lower() == ".csv":
         return pd.read_csv(file_path)
-    elif path.suffix.lower() in ['.xlsx', '.xls']:
+    elif path.suffix.lower() in [".xlsx", ".xls"]:
         return pd.read_excel(file_path)
-    elif path.suffix.lower() == '.json':
+    elif path.suffix.lower() == ".json":
         return pd.read_json(file_path)
-    elif path.suffix.lower() == '.parquet':
+    elif path.suffix.lower() == ".parquet":
         return pd.read_parquet(file_path)
     else:
         raise ValueError(f"Unsupported file format: {path.suffix}")
@@ -48,26 +48,28 @@ def load_data(file_path: str) -> pd.DataFrame:
 def _apply_range_date_code_flags(validator: MedicalDataValidator, args) -> None:
     """Add rules for --range/--date-column/--code-column flags onto validator."""
     # Add range checks
-    if getattr(args, 'range', None):
+    if getattr(args, "range", None):
         ranges = {}
         for spec in args.range:
-            column, min_str, max_str = spec.split(':', 2)
-            ranges[column] = {'min': float(min_str), 'max': float(max_str)}
+            column, min_str, max_str = spec.split(":", 2)
+            ranges[column] = {"min": float(min_str), "max": float(max_str)}
         validator.add_rule(RangeValidator(ranges=ranges))
 
     # Add date column checks
-    if getattr(args, 'date_column', None):
-        validator.add_rule(DateValidator(
-            date_columns=args.date_column,
-            min_date=getattr(args, 'min_date', None),
-            max_date=getattr(args, 'max_date', None),
-        ))
+    if getattr(args, "date_column", None):
+        validator.add_rule(
+            DateValidator(
+                date_columns=args.date_column,
+                min_date=getattr(args, "min_date", None),
+                max_date=getattr(args, "max_date", None),
+            )
+        )
 
     # Add medical code column checks
-    if getattr(args, 'code_column', None):
+    if getattr(args, "code_column", None):
         code_columns = {}
         for spec in args.code_column:
-            column, standard = spec.split(':', 1)
+            column, standard = spec.split(":", 1)
             code_columns[column] = standard
         validator.add_rule(MedicalCodeValidator(code_columns))
 
@@ -77,25 +79,27 @@ def create_validator_from_args(args) -> MedicalDataValidator:
     validator = MedicalDataValidator()
 
     # Add schema validation if specified
-    if getattr(args, 'required_columns', None) or getattr(args, 'column_types', None):
+    if getattr(args, "required_columns", None) or getattr(args, "column_types", None):
         schema_validator = SchemaValidator(
-            required_columns=args.required_columns.split(',') if args.required_columns else None,
+            required_columns=(
+                args.required_columns.split(",") if args.required_columns else None
+            ),
             column_types=json.loads(args.column_types) if args.column_types else None,
         )
         validator.add_rule(schema_validator)
 
     # Add PHI detection
-    if getattr(args, 'detect_phi', False):
+    if getattr(args, "detect_phi", False):
         validator.add_rule(PHIDetector())
 
     # Add data quality checks
-    if getattr(args, 'quality_checks', False):
+    if getattr(args, "quality_checks", False):
         validator.add_rule(DataQualityChecker())
 
     _apply_range_date_code_flags(validator, args)
 
     # Add profile-based validators
-    if getattr(args, 'profile', None):
+    if getattr(args, "profile", None):
         profile = get_profile(args.profile)
         if profile:
             profile_validator = profile.create_validator()
@@ -106,14 +110,16 @@ def create_validator_from_args(args) -> MedicalDataValidator:
             _apply_range_date_code_flags(profile_validator, args)
             return profile_validator
         else:
-            print(f"Warning: Profile '{args.profile}' not found. Using basic validation.")
+            print(
+                f"Warning: Profile '{args.profile}' not found. Using basic validation."
+            )
 
     return validator
 
 
 def run_validate(args) -> None:
     """Validate a file and print/save the result."""
-    if getattr(args, 'verbose', False):
+    if getattr(args, "verbose", False):
         print(f"Loading data from {args.file}...")
 
     data = load_data(args.file)
@@ -131,11 +137,11 @@ def run_validate(args) -> None:
     if args.output:
         output_path = Path(args.output)
         if args.format == "json":
-            with open(output_path, 'w') as f:
+            with open(output_path, "w") as f:
                 json.dump(result.to_dict(), f, indent=2)
             print(f"Results saved to {args.output}")
         else:
-            with open(output_path, 'w') as f:
+            with open(output_path, "w") as f:
                 f.write(validator.get_report(result))
             print(f"Report saved to {args.output}")
     else:
@@ -159,6 +165,7 @@ def run_validate(args) -> None:
 def run_dashboard(args) -> None:
     """Launch the web dashboard (Flask dev server)."""
     from .dashboard.app import create_dashboard_app
+
     print("Launching Medical Data Validator Dashboard...")
     print(f"  URL: http://{args.host}:{args.port}")
     print("  Press Ctrl+C to stop")
@@ -169,6 +176,7 @@ def run_dashboard(args) -> None:
 def run_api_server(args) -> None:
     """Launch the production-style API server (same app as the dashboard)."""
     from .dashboard.app import run_production_server
+
     print("Launching Medical Data Validator API...")
     print(f"  URL: http://{args.host}:{args.port}")
     print("  Press Ctrl+C to stop")
@@ -178,6 +186,7 @@ def run_api_server(args) -> None:
 def run_benchmark(args) -> None:
     """Run the real benchmark suite."""
     from benchmarks.run_benchmarks import main as benchmark_main
+
     print("Running benchmarks...")
     benchmark_main()
 
@@ -189,16 +198,16 @@ def run_compliance_check(args) -> None:
     data = load_data(args.file)
     validator = MedicalDataValidator()
 
-    if 'hipaa' in args.standards:
+    if "hipaa" in args.standards:
         validator.add_rule(PHIDetector())
 
     code_columns = {}
-    if 'icd10' in args.standards:
-        code_columns['diagnosis_code'] = 'icd10'
-    if 'loinc' in args.standards:
-        code_columns['test_code'] = 'loinc'
-    if 'cpt' in args.standards:
-        code_columns['procedure_code'] = 'cpt'
+    if "icd10" in args.standards:
+        code_columns["diagnosis_code"] = "icd10"
+    if "loinc" in args.standards:
+        code_columns["test_code"] = "loinc"
+    if "cpt" in args.standards:
+        code_columns["procedure_code"] = "cpt"
     if code_columns:
         validator.add_rule(MedicalCodeValidator(code_columns))
 
@@ -206,22 +215,28 @@ def run_compliance_check(args) -> None:
 
     print("\nCompliance Report:")
     for standard in args.standards:
-        if standard == 'hipaa':
-            phi_issues = [i for i in result.issues if 'PHI' in i.message or 'PII' in i.message]
-            print(f"  HIPAA: {'Compliant' if not phi_issues else 'Non-compliant'} ({len(phi_issues)} PHI issues)")
-        elif standard in ('icd10', 'loinc', 'cpt'):
+        if standard == "hipaa":
+            phi_issues = [
+                i for i in result.issues if "PHI" in i.message or "PII" in i.message
+            ]
+            print(
+                f"  HIPAA: {'Compliant' if not phi_issues else 'Non-compliant'} ({len(phi_issues)} PHI issues)"
+            )
+        elif standard in ("icd10", "loinc", "cpt"):
             label = standard.upper()
             issues = [i for i in result.issues if label in i.message]
-            print(f"  {label}: {'Compliant' if not issues else 'Non-compliant'} ({len(issues)} invalid codes)")
+            print(
+                f"  {label}: {'Compliant' if not issues else 'Non-compliant'} ({len(issues)} invalid codes)"
+            )
 
     if args.output:
         report = {
-            'standards_checked': args.standards,
-            'overall_compliant': result.is_valid,
-            'total_issues': len(result.issues),
-            'compliance_details': result.to_dict(),
+            "standards_checked": args.standards,
+            "overall_compliant": result.is_valid,
+            "total_issues": len(result.issues),
+            "compliance_details": result.to_dict(),
         }
-        with open(args.output, 'w') as f:
+        with open(args.output, "w") as f:
             json.dump(report, f, indent=2)
         print(f"\nCompliance report saved to: {args.output}")
 
@@ -230,14 +245,18 @@ def run_demo(args) -> None:
     """Run the bundled demo, if available from the repo root."""
     import sys as _sys
     from pathlib import Path as _Path
+
     repo_root = _Path(__file__).resolve().parent.parent
     demo_path = repo_root / "demo.py"
     if not demo_path.exists():
-        print("Demo requires running from the repo root (demo.py not found alongside the package).")
+        print(
+            "Demo requires running from the repo root (demo.py not found alongside the package)."
+        )
         sys.exit(1)
     if str(repo_root) not in _sys.path:
         _sys.path.insert(0, str(repo_root))
     from demo import main as run_demo_main
+
     run_demo_main()
 
 
@@ -256,58 +275,131 @@ Examples:
   medical-validator compliance data.csv --standards hipaa icd10 loinc
         """,
     )
-    subparsers = parser.add_subparsers(dest='command', help='Available commands', required=True)
+    subparsers = parser.add_subparsers(
+        dest="command", help="Available commands", required=True
+    )
 
-    validate_parser = subparsers.add_parser('validate', help='Validate medical data files')
-    validate_parser.add_argument('file', help='Path to the data file (CSV, Excel, JSON, or Parquet)')
-    validate_parser.add_argument('--profile', choices=list_available_profiles(), help='Use a pre-configured validation profile')
-    validate_parser.add_argument('--required-columns', help='Comma-separated list of required columns')
-    validate_parser.add_argument('--column-types', help='JSON string specifying column types')
-    validate_parser.add_argument('--range', action='append', metavar='COLUMN:MIN:MAX', help='Numeric range check (repeatable), e.g. --range age:0:120')
-    validate_parser.add_argument('--date-column', action='append', metavar='COLUMN', help='Column to validate as a date (repeatable)')
-    validate_parser.add_argument('--min-date', help='Minimum allowed date, applies to all --date-column columns')
-    validate_parser.add_argument('--max-date', help='Maximum allowed date, applies to all --date-column columns')
-    validate_parser.add_argument('--code-column', action='append', metavar='COLUMN:STANDARD', help='Medical code column check (repeatable), e.g. --code-column diagnosis_code:icd10')
-    validate_parser.add_argument('--detect-phi', action='store_true', help='Enable PHI/PII detection')
-    validate_parser.add_argument('--quality-checks', action='store_true', help='Enable data quality checks')
-    validate_parser.add_argument('--output', help='Output file path for results')
-    validate_parser.add_argument('--format', choices=['text', 'json', 'summary'], default='text', help='Output format')
-    validate_parser.add_argument('--verbose', '-v', action='store_true', help='Verbose output')
+    validate_parser = subparsers.add_parser(
+        "validate", help="Validate medical data files"
+    )
+    validate_parser.add_argument(
+        "file", help="Path to the data file (CSV, Excel, JSON, or Parquet)"
+    )
+    validate_parser.add_argument(
+        "--profile",
+        choices=list_available_profiles(),
+        help="Use a pre-configured validation profile",
+    )
+    validate_parser.add_argument(
+        "--required-columns", help="Comma-separated list of required columns"
+    )
+    validate_parser.add_argument(
+        "--column-types", help="JSON string specifying column types"
+    )
+    validate_parser.add_argument(
+        "--range",
+        action="append",
+        metavar="COLUMN:MIN:MAX",
+        help="Numeric range check (repeatable), e.g. --range age:0:120",
+    )
+    validate_parser.add_argument(
+        "--date-column",
+        action="append",
+        metavar="COLUMN",
+        help="Column to validate as a date (repeatable)",
+    )
+    validate_parser.add_argument(
+        "--min-date", help="Minimum allowed date, applies to all --date-column columns"
+    )
+    validate_parser.add_argument(
+        "--max-date", help="Maximum allowed date, applies to all --date-column columns"
+    )
+    validate_parser.add_argument(
+        "--code-column",
+        action="append",
+        metavar="COLUMN:STANDARD",
+        help="Medical code column check (repeatable), e.g. --code-column diagnosis_code:icd10",
+    )
+    validate_parser.add_argument(
+        "--detect-phi", action="store_true", help="Enable PHI/PII detection"
+    )
+    validate_parser.add_argument(
+        "--quality-checks", action="store_true", help="Enable data quality checks"
+    )
+    validate_parser.add_argument("--output", help="Output file path for results")
+    validate_parser.add_argument(
+        "--format",
+        choices=["text", "json", "summary"],
+        default="text",
+        help="Output format",
+    )
+    validate_parser.add_argument(
+        "--verbose", "-v", action="store_true", help="Verbose output"
+    )
 
-    dashboard_parser = subparsers.add_parser('dashboard', help='Launch web dashboard')
-    dashboard_parser.add_argument('--host', default='localhost', help='Host to bind to')
-    dashboard_parser.add_argument('--port', type=int, default=5000, help='Port to bind to')
-    dashboard_parser.add_argument('--debug', action='store_true', help='Enable debug mode')
+    dashboard_parser = subparsers.add_parser("dashboard", help="Launch web dashboard")
+    dashboard_parser.add_argument("--host", default="localhost", help="Host to bind to")
+    dashboard_parser.add_argument(
+        "--port", type=int, default=5000, help="Port to bind to"
+    )
+    dashboard_parser.add_argument(
+        "--debug", action="store_true", help="Enable debug mode"
+    )
 
-    api_parser = subparsers.add_parser('api', help='Launch the production-style API server')
-    api_parser.add_argument('--host', default='0.0.0.0', help='Host to bind to')
-    api_parser.add_argument('--port', type=int, default=8000, help='Port to bind to')
-    api_parser.add_argument('--reload', action='store_true', help='Run with the Flask dev server instead of Gunicorn')
+    api_parser = subparsers.add_parser(
+        "api", help="Launch the production-style API server"
+    )
+    # nosec B104 - binding all interfaces is the point of a server flag the
+    # operator sets explicitly; it is overridable and documented.
+    api_parser.add_argument(
+        "--host", default="0.0.0.0", help="Host to bind to"
+    )  # nosec B104
+    api_parser.add_argument("--port", type=int, default=8000, help="Port to bind to")
+    api_parser.add_argument(
+        "--reload",
+        action="store_true",
+        help="Run with the Flask dev server instead of Gunicorn",
+    )
 
-    subparsers.add_parser('benchmark', help='Run the performance benchmark suite')
+    subparsers.add_parser("benchmark", help="Run the performance benchmark suite")
 
-    compliance_parser = subparsers.add_parser('compliance', help='Check compliance with medical standards')
-    compliance_parser.add_argument('file', help='Path to data file')
-    compliance_parser.add_argument('--standards', nargs='+', choices=['hipaa', 'icd10', 'loinc', 'cpt'], default=['hipaa', 'icd10', 'loinc'], help='Standards to check')
-    compliance_parser.add_argument('--output', help='Output file for compliance report')
+    compliance_parser = subparsers.add_parser(
+        "compliance", help="Check compliance with medical standards"
+    )
+    compliance_parser.add_argument("file", help="Path to data file")
+    compliance_parser.add_argument(
+        "--standards",
+        nargs="+",
+        choices=["hipaa", "icd10", "loinc", "cpt"],
+        default=["hipaa", "icd10", "loinc"],
+        help="Standards to check",
+    )
+    compliance_parser.add_argument("--output", help="Output file for compliance report")
 
-    demo_parser = subparsers.add_parser('demo', help='Run demonstration with sample data')
-    demo_parser.add_argument('--type', choices=['covid19', 'heart_disease', 'breast_cancer'], default='covid19', help='Demo dataset type')
+    demo_parser = subparsers.add_parser(
+        "demo", help="Run demonstration with sample data"
+    )
+    demo_parser.add_argument(
+        "--type",
+        choices=["covid19", "heart_disease", "breast_cancer"],
+        default="covid19",
+        help="Demo dataset type",
+    )
 
     args = parser.parse_args()
 
     try:
-        if args.command == 'validate':
+        if args.command == "validate":
             run_validate(args)
-        elif args.command == 'dashboard':
+        elif args.command == "dashboard":
             run_dashboard(args)
-        elif args.command == 'api':
+        elif args.command == "api":
             run_api_server(args)
-        elif args.command == 'benchmark':
+        elif args.command == "benchmark":
             run_benchmark(args)
-        elif args.command == 'compliance':
+        elif args.command == "compliance":
             run_compliance_check(args)
-        elif args.command == 'demo':
+        elif args.command == "demo":
             run_demo(args)
     except KeyboardInterrupt:
         print("\nOperation cancelled by user.")
@@ -322,8 +414,9 @@ Examples:
         sys.exit(1)
     except Exception as e:
         print(f"Unexpected error: {e}", file=sys.stderr)
-        if getattr(args, 'verbose', False):
+        if getattr(args, "verbose", False):
             import traceback
+
             traceback.print_exc()
         sys.exit(1)
 

@@ -24,17 +24,19 @@ def connect(primary_path: str, fallback_name: str) -> sqlite3.Connection:
     try:
         os.makedirs(os.path.dirname(primary_path), exist_ok=True)
         conn = sqlite3.connect(primary_path, check_same_thread=False)
-        conn.execute('CREATE TABLE IF NOT EXISTS _write_check (x INTEGER)')
-        conn.execute('DROP TABLE _write_check')
+        conn.execute("CREATE TABLE IF NOT EXISTS _write_check (x INTEGER)")
+        conn.execute("DROP TABLE _write_check")
         return conn
     except (OSError, sqlite3.OperationalError) as exc:
-        fallback_dir = os.path.join(tempfile.gettempdir(), 'medical_validator')
+        fallback_dir = os.path.join(tempfile.gettempdir(), "medical_validator")
         os.makedirs(fallback_dir, exist_ok=True)
         fallback_path = os.path.join(fallback_dir, fallback_name)
         logger.warning(
             "Could not open database at %s (%s); falling back to %s. "
             "Data stored here will not persist across restarts until the "
             "configured path is made writable.",
-            primary_path, exc, fallback_path,
+            primary_path,
+            exc,
+            fallback_path,
         )
         return sqlite3.connect(fallback_path, check_same_thread=False)

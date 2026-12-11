@@ -8,10 +8,21 @@ on:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
     strategy:
+      # Without this, the 3.9 leg failing cancels 3.11 before it reports.
+      fail-fast: false
       matrix:
-        python-version: ["3.9", "3.11"]
+        # Runner pinned per leg. ubuntu-latest has rolled to 26.04, which
+        # setup-python has no 3.9 build for, so that leg died with "The
+        # version '3.9' ... was not found for Ubuntu 26.04" before running a
+        # test. 22.04 still ships 3.9. Drop this leg when the 3.9 floor in
+        # pyproject.toml is raised, rather than un-pinning it.
+        include:
+          - python-version: "3.9"
+            os: ubuntu-22.04
+          - python-version: "3.11"
+            os: ubuntu-latest
 
     steps:
       - uses: actions/checkout@v4
@@ -36,9 +47,15 @@ jobs:
 
       - name: Upload coverage to Codecov
         if: matrix.python-version == '3.11'
-        uses: codecov/codecov-action@v4
+        uses: codecov/codecov-action@v5
         with:
-          file: coverage.xml
+          # v4 renamed `file` to `files`; the old key was ignored, so the
+          # report was never found. Codecov also requires a repo token from
+          # v4 on, even for public repositories -- tokenless uploads are
+          # rate-limited and drop silently, which is what left the badge
+          # reading "unknown". Add CODECOV_TOKEN in repository secrets.
+          files: ./coverage.xml
+          token: ${{ secrets.CODECOV_TOKEN }}
           fail_ci_if_error: false
 
   security:

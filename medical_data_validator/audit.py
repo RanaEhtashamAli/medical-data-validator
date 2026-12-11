@@ -19,14 +19,13 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
-
 # ── Database path / URL ───────────────────────────────────────────────────────
 
 _DEFAULT_DB = os.path.join(
-    os.environ.get('AUDIT_DB_DIR', os.path.expanduser('~/.medical_validator')),
-    'audit.db'
+    os.environ.get("AUDIT_DB_DIR", os.path.expanduser("~/.medical_validator")),
+    "audit.db",
 )
-AUDIT_DB_PATH = os.environ.get('AUDIT_DB_PATH', _DEFAULT_DB)
+AUDIT_DB_PATH = os.environ.get("AUDIT_DB_PATH", _DEFAULT_DB)
 
 _lock = threading.Lock()
 _conn: Optional[sqlite3.Connection] = None
@@ -36,7 +35,8 @@ def _get_conn() -> sqlite3.Connection:
     global _conn
     if _conn is None:
         from ._sqlite_store import connect
-        _conn = connect(AUDIT_DB_PATH, 'audit.db')
+
+        _conn = connect(AUDIT_DB_PATH, "audit.db")
         _conn.row_factory = sqlite3.Row
         _init_schema(_conn)
     return _conn
@@ -67,6 +67,7 @@ def _init_schema(conn: sqlite3.Connection) -> None:
 
 
 # ── Public API ────────────────────────────────────────────────────────────────
+
 
 def log_event(
     event_type: str,
@@ -153,7 +154,9 @@ def query_log(
         params.append(until)
 
     where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
-    sql = f"SELECT * FROM audit_log {where} ORDER BY timestamp DESC LIMIT ? OFFSET ?"
+    # nosec B608 - `where` is built only from hardcoded literal predicates
+    # ("tenant = ?", "username = ?", ...); every user value is bound as ?.
+    sql = f"SELECT * FROM audit_log {where} ORDER BY timestamp DESC LIMIT ? OFFSET ?"  # nosec B608
     params += [limit, offset]
 
     with _lock:
@@ -163,7 +166,7 @@ def query_log(
     result = []
     for row in rows:
         d = dict(row)
-        for field in ('rules_applied', 'result_summary', 'extra'):
+        for field in ("rules_applied", "result_summary", "extra"):
             if d[field]:
                 try:
                     d[field] = json.loads(d[field])
@@ -178,57 +181,66 @@ def count_log(**kwargs) -> int:
     clauses = []
     params: list = []
     for key, col in [
-        ('tenant', 'tenant'), ('username', 'username'),
-        ('dataset_id', 'dataset_id'), ('event_type', 'event_type'),
+        ("tenant", "tenant"),
+        ("username", "username"),
+        ("dataset_id", "dataset_id"),
+        ("event_type", "event_type"),
     ]:
         if kwargs.get(key):
             clauses.append(f"{col} = ?")
             params.append(kwargs[key])
-    if kwargs.get('since'):
+    if kwargs.get("since"):
         clauses.append("timestamp >= ?")
-        params.append(kwargs['since'])
-    if kwargs.get('until'):
+        params.append(kwargs["since"])
+    if kwargs.get("until"):
         clauses.append("timestamp <= ?")
-        params.append(kwargs['until'])
+        params.append(kwargs["until"])
     where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
     with _lock:
         conn = _get_conn()
-        return conn.execute(f"SELECT COUNT(*) FROM audit_log {where}", params).fetchone()[0]
+        # nosec B608 - same `where`, built from literal predicates only.
+        return conn.execute(
+            f"SELECT COUNT(*) FROM audit_log {where}", params
+        ).fetchone()[
+            0
+        ]  # nosec B608
 
 
 # ── Flask route registration ──────────────────────────────────────────────────
 
+
 def register_audit_routes(app):
     """Attach /api/audit/* routes to a Flask app."""
-    from flask import request, jsonify
+    from flask import jsonify, request
 
     try:
         from medical_data_validator.auth import login_required, role_required
     except ImportError:
         from ..auth import login_required, role_required
 
-    @app.route('/api/audit', methods=['GET'])
-    @role_required('data-steward', 'admin')
+    @app.route("/api/audit", methods=["GET"])
+    @role_required("data-steward", "admin")
     def get_audit_log():
         from flask import g
+
         args = request.args
-        tenant_filter = args.get('tenant') if g.role == 'admin' else g.tenant
+        tenant_filter = args.get("tenant") if g.role == "admin" else g.tenant
         records = query_log(
             tenant=tenant_filter,
-            username=args.get('username'),
-            dataset_id=args.get('dataset_id'),
-            event_type=args.get('event_type'),
-            since=args.get('since'),
-            until=args.get('until'),
-            limit=min(int(args.get('limit', 100)), 1000),
-            offset=int(args.get('offset', 0)),
+            username=args.get("username"),
+            dataset_id=args.get("dataset_id"),
+            event_type=args.get("event_type"),
+            since=args.get("since"),
+            until=args.get("until"),
+            limit=min(int(args.get("limit", 100)), 1000),
+            offset=int(args.get("offset", 0)),
         )
         total = count_log(
             tenant=tenant_filter,
-            username=args.get('username'),
-            dataset_id=args.get('dataset_id'),
-            event_type=args.get('event_type'),
-            since=args.get('since'),
-            until=args.get('until'),
+            username=args.get("username"),
+            dataset_id=args.get("dataset_id"),
+            event_type=args.get("event_type"),
+            since=args.get("since"),
+            until=args.get("until"),
         )
-        return jsonify({'total': total, 'records': records})
+        return jsonify({"total": total, "records": records})
