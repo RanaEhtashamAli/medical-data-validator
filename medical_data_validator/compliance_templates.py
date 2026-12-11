@@ -3,7 +3,7 @@ Compliance Templates for Medical Data Validator v1.2
 Pre-built compliance profiles for different use cases.
 """
 
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 from .compliance import ComplianceEngine, CustomComplianceRule
 
@@ -217,7 +217,7 @@ class ComplianceTemplateManager:
         )
         self.templates["research"] = research
 
-    def get_template(self, name: str) -> ComplianceTemplate | None:
+    def get_template(self, name: str) -> Optional[ComplianceTemplate]:
         """Get a template by name."""
         return self.templates.get(name)
 

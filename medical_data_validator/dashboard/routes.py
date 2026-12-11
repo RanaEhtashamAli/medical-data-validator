@@ -2007,7 +2007,7 @@ def create_validator(
     quality_checks: bool,
     profile: str,
     enable_compliance: bool = True,
-    template: str | None = None,
+    template: Optional[str] = None,
     validators_config: Optional[dict] = None,
 ) -> MedicalDataValidator:
     """Create a validator with the specified configuration."""

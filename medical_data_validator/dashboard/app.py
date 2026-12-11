@@ -109,11 +109,17 @@ def create_production_app():
     return app
 
 
-# nosec B104 - a production server binding all interfaces is intended; it
-# runs behind a container or reverse proxy, and host is a parameter.
+# A production server binding all interfaces is intended: it runs behind a
+# container or reverse proxy, and host is a parameter the caller controls.
+_DEFAULT_PRODUCTION_HOST = "0.0.0.0"  # nosec B104
+
+
 def run_production_server(
-    host: str = "0.0.0.0", port: int = 8000, workers: int = 4, debug: bool = False
-) -> None:  # nosec B104
+    host: str = _DEFAULT_PRODUCTION_HOST,
+    port: int = 8000,
+    workers: int = 4,
+    debug: bool = False,
+) -> None:
     """Serve the app via Gunicorn if available, else Flask's dev server."""
     app = create_production_app()
     if debug:

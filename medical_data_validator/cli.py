@@ -349,11 +349,10 @@ Examples:
     api_parser = subparsers.add_parser(
         "api", help="Launch the production-style API server"
     )
-    # nosec B104 - binding all interfaces is the point of a server flag the
-    # operator sets explicitly; it is overridable and documented.
-    api_parser.add_argument(
-        "--host", default="0.0.0.0", help="Host to bind to"
-    )  # nosec B104
+    # Binding all interfaces is the point of a server flag the operator sets
+    # explicitly; it is overridable and documented.
+    default_api_host = "0.0.0.0"  # nosec B104
+    api_parser.add_argument("--host", default=default_api_host, help="Host to bind to")
     api_parser.add_argument("--port", type=int, default=8000, help="Port to bind to")
     api_parser.add_argument(
         "--reload",

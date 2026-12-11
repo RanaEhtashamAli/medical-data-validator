@@ -198,12 +198,10 @@ def count_log(**kwargs) -> int:
     where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
     with _lock:
         conn = _get_conn()
-        # nosec B608 - same `where`, built from literal predicates only.
-        return conn.execute(
-            f"SELECT COUNT(*) FROM audit_log {where}", params
-        ).fetchone()[
-            0
-        ]  # nosec B608
+        # `where` is built only from hardcoded literal predicates; every
+        # user value is a bound ? parameter.
+        sql = f"SELECT COUNT(*) FROM audit_log {where}"  # nosec B608
+        return conn.execute(sql, params).fetchone()[0]
 
 
 # ── Flask route registration ──────────────────────────────────────────────────
