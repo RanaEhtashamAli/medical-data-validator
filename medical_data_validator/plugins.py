@@ -271,19 +271,30 @@ def discover_plugins(include_builtin: bool = True) -> List[ComplianceStandard]:
         )
         return plugins
 
+    seen = set()
     for ep in eps:
         if not include_builtin and ep.name in _BUILTIN_PLUGIN_NAMES:
+            continue
+        if ep.name in seen:
+            # The pre-3.10 API does not deduplicate across sys.path, so a
+            # distribution whose metadata is visible more than once -- which
+            # editable installs arrange routinely -- yields the same entry
+            # point once per copy. Registering a plugin twice is wrong on any
+            # interpreter, so the first one that loads wins everywhere.
             continue
         try:
             cls = ep.load()
             plugin = cls()
-            plugins.append(plugin)
         except Exception:
             # One broken third-party plugin must not take the rest down, but
-            # it should leave a trace.
+            # it should leave a trace. Not marked as seen, so a working copy
+            # of the same name still gets its turn.
             logger.debug(
                 "Skipping plugin %r: it failed to load.", ep.name, exc_info=True
             )
+            continue
+        plugins.append(plugin)
+        seen.add(ep.name)
 
     return plugins
 

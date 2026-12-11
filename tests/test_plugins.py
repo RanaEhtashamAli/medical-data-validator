@@ -201,12 +201,19 @@ class TestDiscoverPlugins:
         import importlib.metadata as importlib_metadata
 
         real = importlib_metadata.entry_points
+        group = "medical_data_validator.compliance_plugins"
+
+        # The real call has to be made in whichever style this interpreter
+        # actually supports -- on 3.9 `group=` is exactly what does not work.
+        try:
+            real_eps = list(real(group=group))
+        except TypeError:
+            real_eps = list(real().get(group, []))
 
         def pre_310_entry_points(*args, **kwargs):
             if kwargs:
                 raise TypeError("entry_points() takes no keyword arguments")
-            group = "medical_data_validator.compliance_plugins"
-            return {group: list(real(group=group))}
+            return {group: real_eps}
 
         monkeypatch.setattr(
             importlib_metadata, "entry_points", pre_310_entry_points
@@ -215,6 +222,37 @@ class TestDiscoverPlugins:
         names = {p.name for p in discover_plugins(include_builtin=True)}
         assert "fhir_r4" in names
         assert "snomed_ct" in names
+
+    def test_duplicate_entry_points_register_a_plugin_once(self, monkeypatch):
+        """The pre-3.10 API does not deduplicate across sys.path.
+
+        An editable install can make the same distribution metadata visible
+        several times, and each copy yields the same entry point again. Before
+        the dedupe, /api/compliance/plugins reported six built-ins instead of
+        two on the 3.9 leg.
+        """
+        import importlib.metadata as importlib_metadata
+
+        real = importlib_metadata.entry_points
+        group = "medical_data_validator.compliance_plugins"
+        try:
+            real_eps = list(real(group=group))
+        except TypeError:
+            real_eps = list(real().get(group, []))
+        assert real_eps, "no built-in entry points to duplicate"
+
+        def duplicating_entry_points(*args, **kwargs):
+            if kwargs:
+                return real_eps * 3
+            return {group: real_eps * 3}
+
+        monkeypatch.setattr(
+            importlib_metadata, "entry_points", duplicating_entry_points
+        )
+
+        names = [p.name for p in discover_plugins(include_builtin=True)]
+        assert sorted(names) == sorted(set(names))
+        assert set(names) == {"fhir_r4", "snomed_ct"}
 
     def test_unexpected_discovery_failure_is_logged_not_silent(
         self, monkeypatch, caplog
