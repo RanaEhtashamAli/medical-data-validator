@@ -19,8 +19,8 @@ Scope (per the Task 1 brief in
   verified, and only a mocked `.run()` is invoked, never the real one).
 - run_production_server(debug=False) except ImportError fallback: falls
   back to Flask's dev server when gunicorn.app.base can't be imported.
-- run_dashboard(): delegates to Flask's dev server with the documented
-  host/port/debug values.
+- run_dashboard(): binds loopback with debug off by default, honours the
+  MEDVAL_DASHBOARD_* overrides, and refuses debug on a routable address.
 
 Explicitly out of scope (see brief): the `if __name__ == "__main__":`
 sys.path shim, and actually invoking gunicorn's real `.run()`.
@@ -188,10 +188,62 @@ class TestRunProductionServer:
 # --------------------------------------------------------------------------
 
 class TestRunDashboard:
-    def test_delegates_to_flask_dev_server_with_documented_defaults(self, monkeypatch):
+    def test_defaults_to_loopback_with_debug_off(self, monkeypatch):
+        """The default must not serve the Werkzeug debugger to the network.
+
+        This previously asserted host="0.0.0.0", debug=True, which is an
+        unauthenticated remote code execution console on every interface.
+        """
         monkeypatch.delenv("FLASK_ENV", raising=False)
+        for var in ("MEDVAL_DASHBOARD_DEBUG", "MEDVAL_DASHBOARD_HOST",
+                    "MEDVAL_DASHBOARD_PORT"):
+            monkeypatch.delenv(var, raising=False)
 
         with patch.object(Flask, "run") as mock_run:
             run_dashboard()
 
-        mock_run.assert_called_once_with(host="0.0.0.0", port=5000, debug=True)
+        mock_run.assert_called_once_with(host="127.0.0.1", port=5000, debug=False)
+
+    def test_debug_opt_in_on_loopback(self, monkeypatch):
+        monkeypatch.delenv("FLASK_ENV", raising=False)
+        monkeypatch.setenv("MEDVAL_DASHBOARD_DEBUG", "1")
+        monkeypatch.delenv("MEDVAL_DASHBOARD_HOST", raising=False)
+        monkeypatch.delenv("MEDVAL_DASHBOARD_PORT", raising=False)
+
+        with patch.object(Flask, "run") as mock_run:
+            run_dashboard()
+
+        mock_run.assert_called_once_with(host="127.0.0.1", port=5000, debug=True)
+
+    def test_host_and_port_overridable(self, monkeypatch):
+        monkeypatch.delenv("FLASK_ENV", raising=False)
+        monkeypatch.delenv("MEDVAL_DASHBOARD_DEBUG", raising=False)
+        monkeypatch.setenv("MEDVAL_DASHBOARD_HOST", "0.0.0.0")
+        monkeypatch.setenv("MEDVAL_DASHBOARD_PORT", "8080")
+
+        with patch.object(Flask, "run") as mock_run:
+            run_dashboard()
+
+        mock_run.assert_called_once_with(host="0.0.0.0", port=8080, debug=False)
+
+    def test_debug_on_non_loopback_is_refused(self, monkeypatch):
+        """Binding the debugger to a routable address must fail loudly."""
+        monkeypatch.delenv("FLASK_ENV", raising=False)
+        monkeypatch.setenv("MEDVAL_DASHBOARD_DEBUG", "1")
+        monkeypatch.setenv("MEDVAL_DASHBOARD_HOST", "0.0.0.0")
+        monkeypatch.delenv("MEDVAL_DASHBOARD_PORT", raising=False)
+
+        with patch.object(Flask, "run") as mock_run:
+            with pytest.raises(RuntimeError, match="Refusing to enable debug"):
+                run_dashboard()
+
+        mock_run.assert_not_called()
+
+
+class TestRunProductionServerDebugGuard:
+    def test_debug_on_non_loopback_is_refused(self):
+        with patch.object(Flask, "run") as mock_run:
+            with pytest.raises(RuntimeError, match="Refusing to run the production"):
+                run_production_server(host="0.0.0.0", debug=True)
+
+        mock_run.assert_not_called()
