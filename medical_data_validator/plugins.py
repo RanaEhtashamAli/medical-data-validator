@@ -22,12 +22,15 @@ Usage — third-party plugin package (in its own pyproject.toml):
     my_standard = "my_package.module:MyPlugin"
 """
 
+import logging
 import re
 from typing import List
 
 import pandas as pd
 
 from .compliance import ComplianceStandard, ComplianceViolation
+
+logger = logging.getLogger(__name__)
 
 # ── FHIR R4 plugin ────────────────────────────────────────────────────────────
 
@@ -250,7 +253,22 @@ def discover_plugins(include_builtin: bool = True) -> List[ComplianceStandard]:
     plugins: List[ComplianceStandard] = []
     try:
         eps = importlib_metadata.entry_points(group=_ENTRY_POINT_GROUP)
+    except TypeError:
+        # The selectable entry_points(group=...) API arrived in 3.10. Below
+        # that the call takes no arguments and returns a dict keyed by group,
+        # so passing `group` raises TypeError -- which the blanket handler
+        # below used to swallow, leaving plugin discovery silently returning
+        # nothing on every interpreter under 3.10.
+        eps = importlib_metadata.entry_points().get(_ENTRY_POINT_GROUP, [])
     except Exception:
+        # Not expected: log it rather than make discovery look like "no
+        # plugins installed", which is how the bug above stayed invisible.
+        logger.warning(
+            "Could not read the %s entry-point group; no compliance plugins "
+            "will be loaded.",
+            _ENTRY_POINT_GROUP,
+            exc_info=True,
+        )
         return plugins
 
     for ep in eps:
@@ -261,7 +279,11 @@ def discover_plugins(include_builtin: bool = True) -> List[ComplianceStandard]:
             plugin = cls()
             plugins.append(plugin)
         except Exception:
-            pass
+            # One broken third-party plugin must not take the rest down, but
+            # it should leave a trace.
+            logger.debug(
+                "Skipping plugin %r: it failed to load.", ep.name, exc_info=True
+            )
 
     return plugins
 

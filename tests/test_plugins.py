@@ -188,6 +188,53 @@ class TestDiscoverPlugins:
         assert returned is existing
         assert 'fhir_r4' in existing.list_plugins()
 
+    def test_discovery_works_on_the_pre_3_10_entry_points_api(self, monkeypatch):
+        """Pins the fallback on every interpreter, not just old ones.
+
+        entry_points(group=...) is 3.10+. Below that the call takes no
+        arguments and returns a dict keyed by group, so passing `group`
+        raises TypeError -- which a blanket `except Exception` swallowed,
+        making discovery return an empty list and look exactly like "no
+        plugins installed". Every plugin test passed on 3.11 while plugin
+        support was dead on 3.9.
+        """
+        import importlib.metadata as importlib_metadata
+
+        real = importlib_metadata.entry_points
+
+        def pre_310_entry_points(*args, **kwargs):
+            if kwargs:
+                raise TypeError("entry_points() takes no keyword arguments")
+            group = "medical_data_validator.compliance_plugins"
+            return {group: list(real(group=group))}
+
+        monkeypatch.setattr(
+            importlib_metadata, "entry_points", pre_310_entry_points
+        )
+
+        names = {p.name for p in discover_plugins(include_builtin=True)}
+        assert "fhir_r4" in names
+        assert "snomed_ct" in names
+
+    def test_unexpected_discovery_failure_is_logged_not_silent(
+        self, monkeypatch, caplog
+    ):
+        """A failure that is not the 3.9 API difference must leave a trace."""
+        import logging
+
+        import importlib.metadata as importlib_metadata
+
+        def boom(*args, **kwargs):
+            raise RuntimeError("metadata backend exploded")
+
+        monkeypatch.setattr(importlib_metadata, "entry_points", boom)
+
+        with caplog.at_level(logging.WARNING):
+            assert discover_plugins() == []
+        assert any(
+            "compliance_plugins" in r.getMessage() for r in caplog.records
+        )
+
 
 # ── Integration: both plugins in engine ──────────────────────────────────────
 
