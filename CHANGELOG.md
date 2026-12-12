@@ -5,8 +5,33 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-This file starts at 2.1.2. Earlier releases are described in their GitHub
-release notes and commit history.
+This file starts at 2.1.2. For earlier releases, see the commit history --
+the repository has no GitHub releases to refer to, which is also why Zenodo's
+archive stops at 1.2.0.
+
+## [2.1.3] - 2026-12-12
+
+Packaging metadata only. No library code changed; behaviour is identical
+to 2.1.2.
+
+### Changed
+
+- `requires-python` raised from `>=3.8` to `>=3.9`, and the 3.8 classifier
+  dropped. 3.8 reached end of life in October 2024, CI has never run a 3.8
+  leg, and the README badge has always said 3.9+ -- so the old floor let pip
+  install the package onto an interpreter nothing here is tested against.
+  The code itself is not 3.8-incompatible; the claim was simply unsupported.
+- Added the `Programming Language :: Python :: 3.12` classifier and a 3.12
+  leg to CI, so the claim is backed by a test run rather than asserted.
+- The version is now declared in one place, `medical_data_validator/
+  __init__.py`, and read from there by the build (`dynamic = ["version"]`).
+  It had been written out by hand in both that file and `pyproject.toml`;
+  the same arrangement in a sibling package shipped a wheel whose
+  `__version__` disagreed with its own metadata.
+- `[tool.mypy] python_version` moved from 3.8 to 3.10. mypy no longer accepts
+  anything below 3.10 -- it printed "Python 3.8 is not supported" and
+  silently checked against the running interpreter instead. Black's
+  `target-version` moved to `py39` to match the new floor.
 
 ## [2.1.2] - 2026-12-12
 

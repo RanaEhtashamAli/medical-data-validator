@@ -4,7 +4,10 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "medical-data-validator"
-version = "2.1.2"
+# Read from medical_data_validator.__version__ rather than written here.
+# Two hand-maintained copies is how python-stats shipped a wheel whose
+# __version__ disagreed with its own metadata; one copy cannot drift.
+dynamic = ["version"]
 description = "A comprehensive medical data validation library for healthcare datasets"
 readme = "README.md"
 license = {text = "MIT"}
@@ -21,15 +24,18 @@ classifiers = [
     "Intended Audience :: Science/Research",
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.8",
     "Programming Language :: Python :: 3.9",
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
     "Topic :: Scientific/Engineering :: Information Analysis",
     "Topic :: Software Development :: Libraries :: Python Modules",
     "Topic :: Text Processing :: Filters",
 ]
-requires-python = ">=3.8"
+# 3.9, not 3.8. 3.8 reached end of life in October 2024, CI has never run a
+# 3.8 leg, and the README badge has always said 3.9+ -- so ">=3.8" let pip
+# install onto an interpreter nothing here is tested against.
+requires-python = ">=3.9"
 dependencies = [
     "pandas>=1.5.0",
     "pydantic>=2.0.0",
@@ -192,6 +198,9 @@ medical-validator = "medical_data_validator.cli:main"
 fhir_r4 = "medical_data_validator.plugins:FHIRCompliancePlugin"
 snomed_ct = "medical_data_validator.plugins:SNOMEDCompliancePlugin"
 
+[tool.setuptools.dynamic]
+version = {attr = "medical_data_validator.__version__"}
+
 [tool.setuptools.packages.find]
 where = ["."]
 include = ["medical_data_validator*"]
@@ -201,7 +210,7 @@ medical_data_validator = ["py.typed"]
 
 [tool.black]
 line-length = 88
-target-version = ['py38']
+target-version = ['py39']
 include = '\.pyi?$'
 extend-exclude = '''
 /(
@@ -224,7 +233,10 @@ line_length = 88
 known_first_party = ["medical_data_validator"]
 
 [tool.mypy]
-python_version = "3.8"
+# 3.10, not the 3.9 package floor: mypy no longer accepts python_version
+# below 3.10 and prints "Python 3.9 is not supported" while silently
+# checking against the running interpreter instead.
+python_version = "3.10"
 warn_return_any = true
 warn_unused_configs = true
 disallow_untyped_defs = true
