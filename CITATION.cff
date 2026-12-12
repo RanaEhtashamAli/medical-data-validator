@@ -31,8 +31,8 @@ keywords:
   - "medical coding"
   - "data quality"
 license: "MIT"
-version: "2.1.1"
-date-released: 2026-12-11
+version: "2.1.2"
+date-released: 2026-12-12
 identifiers:
   - type: doi
     value: "10.5281/zenodo.15815619"
